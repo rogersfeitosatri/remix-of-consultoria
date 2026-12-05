@@ -36,12 +36,12 @@ export default function StoreAuth() {
           emailRedirectTo: `${window.location.origin}/loja/entrar?next=${encodeURIComponent(next)}`,
         }});
         if (error) throw error;
-        if (data.session) navigate(next, { replace: true });
-        else setNotice('Confira seu e-mail para confirmar a conta. Depois, entre aqui para continuar. Se já tiver uma conta, use Entrar ou recupere sua senha.');
+        if (!data.session) setNotice('Confira seu e-mail para confirmar a conta. Depois, entre aqui para continuar. Se já tiver uma conta, use Entrar ou recupere sua senha.');
       } else if (mode === 'login') {
-        const { error } = await storeDb.auth.signInWithPassword({ email: email.trim(), password });
+        const { data, error } = await storeDb.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
-        navigate(next, { replace: true });
+        if (!data.session) throw new Error('Sessão da loja indisponível.');
+        // The route changes only when the store provider has accepted the session.
       } else if (mode === 'forgot') {
         const { error } = await storeDb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/loja/entrar?reset=1` });
         if (error) throw error;

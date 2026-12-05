@@ -8,6 +8,8 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { Suspense, lazy, useState, useEffect, createContext, useContext, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { classeDoTema } from "@/lib/temaDaRota";
+import { isStorePath } from "@/lib/storeConfig";
+import { StoreRouteRecovery, StoreRouteStatus } from "@/components/store/StoreRouteStatus";
 
 // Theme context
 export const ThemeContext = createContext<{ theme: string; setTheme: (t: string) => void }>({ theme: 'dark', setTheme: () => {} });
@@ -154,8 +156,8 @@ function AthleteRoute({ children, allowAdmin = false }: { children: React.ReactN
 }
 
 function AppRoutes() {
-  return (
-    <Suspense fallback={<PageLoader />}>
+  const { pathname } = useLocation();
+  const routes = (
       <Routes>
         <Route path="/" element={<Auth />} />
         <Route path="/bio" element={<LinkBio />} />
@@ -232,8 +234,11 @@ function AppRoutes() {
         <Route path="/nutriperiodiza/protocols" element={<ProtectedRoute adminOnly><NutriPeriodizaProtocols /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-    </Suspense>
   );
+  if (isStorePath(pathname)) {
+    return <StoreRouteRecovery><Suspense fallback={<StoreRouteStatus />}>{routes}</Suspense></StoreRouteRecovery>;
+  }
+  return <Suspense fallback={<PageLoader />}>{routes}</Suspense>;
 }
 
 /**
@@ -247,10 +252,12 @@ function CascaDoTema({ theme, children }: { theme: string; children: ReactNode }
 }
 
 const App = () => {
-  const [theme, setTheme] = useState(() => localStorage.getItem('rf-theme') || 'dark');
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem('rf-theme') || 'dark'; } catch { return 'dark'; }
+  });
 
   useEffect(() => {
-    localStorage.setItem('rf-theme', theme);
+    try { localStorage.setItem('rf-theme', theme); } catch { /* Theme storage is optional. */ }
   }, [theme]);
 
   return (
