@@ -3,17 +3,33 @@ const html=fs.readFileSync('public/intra.html','utf8');
 class El{constructor(value=''){this.children=[];this.dataset={};this.value=value;this.default=value;this.textContent=''} append(e){e.p=this;this.children.push(e)} replaceChildren(){this.children=[]} setAttribute(k,v){(this.attrs??={})[k]=v} removeAttribute(k){if(this.attrs)delete this.attrs[k]} focus(){} remove(){this.p.children=this.p.children.filter(e=>e!==this)} get valueAsNumber(){return this.value===''?NaN:Number(this.value)} set valueAsNumber(x){this.value=String(x)} all(){return [this,...this.children.flatMap(x=>x.all())]} text(){return this.textContent+' '+this.children.map(c=>c.text()).join(' ')}}
 const els={}; for(const m of html.matchAll(/id="([\w-]+)"/g))els[m[1]]=new El();
 for(const [k,v] of Object.entries({intensity:'leve',sweat:'normal',sensitivity:'nenhuma',adult:'nao',evening:'sim',trained:'nao',qty:'1',sources:'nao'}))els[k].default=els[k].value=v;
-for(const form of ['session','product'])els[form].reset=()=>{for(const e of Object.values(els)) e.value=e.default};
+els.product.reset=()=>{for(const k of ['name','qty','cho','caf','na','sources'])els[k].value=els[k].default;};
 const doc={getElementById:id=>els[id]??els.stock.all().find(e=>e.id===id),createElement:()=>new El(),querySelector:s=>els.stock.all().find(e=>e.dataset.count===s.match(/"([^"]+)"/)?.[1])};
 vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1],{document:doc,window:{scrollTo(){}}});
-els.example.onclick();assert.match(els.metrics.text(),/37,5 g\/h.*Dentro da faixa/);assert.match(els.metrics.text(),/150 mg\/h/);assert.equal(els.steps.children.length,3);console.log(els.steps.text());
+function clearPlan(){
+ for(const root of [els.stock,els.extraStock])for(const row of [...root.children])row.children.find(e=>e.textContent==='Remover').onclick();
+ Object.assign(els.capsChoice,{value:''});els.capsChoice.onchange();
+ for(const k of ['weight','pre','fluid','sweat','sensitivity','adult','evening'])els[k].value=els[k].default;
+ els.suggest.onclick();
+}
+function fixtureWithGel(){
+ clearPlan();
+ els.example.onclick();
+ add(['Gel de teste',25,100,0],4);
+}
+els.example.onclick();
+assert.equal(els.km.value,'20');assert.equal(els.min.value,'02:00');
+assert.equal(els.stock.children.length,0);
+assert.match(els.gelSummary.text(),/No plano · 0 géis/);
+
+fixtureWithGel();assert.match(els.metrics.text(),/37,5 g\/h.*Dentro da faixa/);assert.match(els.metrics.text(),/150 mg\/h/);assert.equal(els.steps.children.length,3);console.log(els.steps.text());
 let field=doc.querySelector('[data-count="g1"]');field.value='1';field.oninput();assert.match(els.metrics.text(),/Abaixo da faixa/);
 Object.assign(els.name,{value:'Cafeinado'});Object.assign(els.cho,{value:'25'});Object.assign(els.caf,{value:'100'});Object.assign(els.na,{value:'60'});els.product.onsubmit({preventDefault(){},currentTarget:els.product});els.km.value='20';els.min.value='02:00';
 field=doc.querySelector('[data-count="g2"]');field.value='1';field.oninput();assert.match(els.notice.text(),/Reduza os géis com cafeína/);assert.match(els.steps.text(),/Ajuste/);
-els.example.onclick();els.min.value='00:45';els.session.oninput();assert.match(els.metrics.text(),/Sem meta obrigatória/);assert.equal(els.steps.all().filter(e=>e.className==='step').length,0);
-els.example.onclick();for (const bad of ['', '120', '02:60','2:05','00:14','10:01']){els.min.value=bad;els.session.oninput();assert.equal(els.metrics.children.length,0);assert.match(els.notice.text(),/hh:mm/);}
+fixtureWithGel();els.min.value='00:45';els.session.oninput();assert.match(els.metrics.text(),/Sem meta obrigatória/);assert.equal(els.steps.all().filter(e=>e.className==='step').length,0);
+fixtureWithGel();for (const bad of ['', '120', '02:60','2:05','00:14','10:01']){els.min.value=bad;els.session.oninput();assert.equal(els.metrics.children.length,0);assert.match(els.notice.text(),/hh:mm/);}
 els.min.value='02:15';els.session.oninput();assert.match(els.metrics.text(),/33,3 g\/h/);
-els.example.onclick();
+fixtureWithGel();
 els.pre.value='350';els.session.oninput();
 assert.match(els.notice.text(),/acima do teto do simulador/);
 assert.match(els.steps.text(),/Sequência só de carboidrato/);
@@ -26,7 +42,7 @@ els.pre.value='201';els.session.oninput();assert.match(els.notice.text(),/acima 
 els.pre.value='200';els.session.oninput();assert.doesNotMatch(els.notice.text(),/acima do teto do simulador/);
 els.pre.value='401';els.session.oninput();assert.match(els.notice.text(),/acima do teto do simulador/);
 els.pre.value='-1';els.session.oninput();assert.match(els.notice.text(),/Revise a cafeína/);
-els.example.onclick();assert.equal(els.steps.children.length,3);
+fixtureWithGel();assert.equal(els.steps.children.length,3);
 assert.match(html,/id="min"[^>]*required/);
 assert.match(html,/href="https:\/\/app.zonanutri.com\/triade">Conhecer a Tríade do Longão/);console.log('OK: exemplo, estoque manual, cafeína bloqueada, sessão curta e CTA.');
 const products={
@@ -42,7 +58,7 @@ els.product.reset=()=>{for(const k of ['name','qty','cho','caf','na','sources'])
 const out=[];
 function set(data){for(const [k,v] of Object.entries(data))els[k].value=String(v);els.session.oninput();}
 function start(time,mod='moderado',adv='',options={}){
- els.example.onclick();els.stock.children[0].children.find(e=>e.textContent==='Remover').onclick();
+ clearPlan();
  set({km:25,min:time,intensity:mod,trained:adv?'advanced':'nao',advancedTarget:adv,...options});
 }
 function add([name,cho,na,caf],qty,source='sim'){
@@ -124,10 +140,10 @@ vis(0);assert.equal(els.planCta.hidden,true);
 set({km:'',min:''});els.wizardNext.onclick();vis(0);assert.match(els.wizardError.textContent,/distância/);
 set({km:20,min:'02:60'});els.wizardNext.onclick();vis(0);assert.match(els.wizardError.textContent,/hh:mm/);
 els.min.value='0200';els.min.oninput();assert.equal(els.min.value,'02:00');
-els.example.onclick();els.wizardNext.onclick();vis(1);
+fixtureWithGel();els.wizardNext.onclick();vis(1);
 assert.equal(els.tab1.attrs['aria-current'],'step');assert.equal(els.tab3.disabled,true);
 els.wizardNext.onclick();vis(2);selecionarExtra('liquidz-jabuticaba-5g',250);
-els.wizardBack.onclick();vis(1);assert.match(els.stock.text(),/Gel de exemplo/);
+els.wizardBack.onclick();vis(1);assert.match(els.stock.text(),/Gel de teste/);
 els.tab2.onclick();vis(2);assert.match(els.extraStock.text(),/250 mL/);
 els.wizardNext.onclick();vis(3);assert.equal(els.planCta.hidden,false);assert.match(els.planSession.textContent,/20 km · 02:00/);
 assert.match(els.planExtras.text(),/LIQUIDZ Jabuticaba.*250 mL/);assert.equal(times().length,3);
@@ -156,7 +172,7 @@ buscar('gu triberry');assert.match(els.catalogLabel.text(),/23 g carbo · 55 mg 
 els.brands.children.find(e=>e.textContent==='Todas').onclick();
 assert.equal(els.catalogChoice.children.length,100);
 // The compact Géis panel reflects what the planner will use, not the whole inventory.
-els.example.onclick();els.wizardNext.onclick();
+fixtureWithGel();els.wizardNext.onclick();
 assert.equal(els.gelSummary.hidden,false);
 assert.match(els.gelSummary.text(),/No plano · 3 géis.*37,5 g\/h.*Na faixa.*150 mg\/h.*Sem meta definida.*0 mg.*Sem dose sugerida/);
 let rail=els.gelSummary.children[1].children;
@@ -167,6 +183,13 @@ summaryQty.value='1';summaryQty.oninput();
 assert.match(els.gelSummary.text(),/No plano · 1 gel.*12,5 g\/h.*Abaixo/);
 summaryQty.value='0';summaryQty.oninput();
 assert.match(els.gelSummary.text(),/No plano · 0 géis.*0 g\/h/);
-els.example.onclick();els.pre.value='350';els.pre.oninput();
+fixtureWithGel();els.pre.value='350';els.pre.oninput();
 assert.match(els.gelSummary.text(),/Pré acima do limite/);
 console.log('Aba Géis: medidor acompanha a quantidade usada; sódio sem alvo e teto de cafeína preservados.');
+
+els.example.onclick();
+assert.match(els.stock.text(),/Gel de teste/);
+assert.equal(els.stock.children.length,1);
+assert.equal(els.pre.value,'350');
+assert.match(els.gelSummary.text(),/Pré acima do limite/);
+console.log('Exemplo preenche só os dados do treino e preserva a seleção do atleta.');
