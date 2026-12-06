@@ -1,0 +1,72 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('public/intra.html','utf8');
+class El{constructor(value=''){this.children=[];this.dataset={};this.value=value;this.default=value;this.textContent=''} append(e){e.p=this;this.children.push(e)} replaceChildren(){this.children=[]} setAttribute(){} remove(){this.p.children=this.p.children.filter(e=>e!==this)} get valueAsNumber(){return this.value===''?NaN:Number(this.value)} set valueAsNumber(x){this.value=String(x)} all(){return [this,...this.children.flatMap(x=>x.all())]} text(){return this.textContent+' '+this.children.map(c=>c.text()).join(' ')}}
+const els={}; for(const m of html.matchAll(/id="([\w-]+)"/g))els[m[1]]=new El();
+for(const [k,v] of Object.entries({intensity:'leve',sweat:'normal',sensitivity:'nenhuma',adult:'nao',evening:'sim',trained:'nao',qty:'1',sources:'nao'}))els[k].default=els[k].value=v;
+for(const form of ['session','product'])els[form].reset=()=>{for(const e of Object.values(els)) e.value=e.default};
+const doc={getElementById:id=>els[id],createElement:()=>new El(),querySelector:s=>els.stock.all().find(e=>e.dataset.count===s.match(/"([^"]+)"/)?.[1])};
+vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1],{document:doc});
+els.example.onclick();assert.match(els.metrics.text(),/37,5 g\/h.*Dentro da faixa/);assert.match(els.metrics.text(),/150 mg\/h/);assert.equal(els.steps.children.length,3);console.log(els.steps.text());
+let field=doc.querySelector('[data-count="g1"]');field.value='1';field.oninput();assert.match(els.metrics.text(),/Abaixo da faixa/);
+Object.assign(els.name,{value:'Cafeinado'});Object.assign(els.cho,{value:'25'});Object.assign(els.caf,{value:'100'});Object.assign(els.na,{value:'60'});els.product.onsubmit({preventDefault(){},currentTarget:els.product});els.km.value='20';els.min.value='02:00';
+field=doc.querySelector('[data-count="g2"]');field.value='1';field.oninput();assert.match(els.notice.text(),/Reduza os géis com cafeína/);assert.match(els.steps.text(),/Ajuste/);
+els.example.onclick();els.min.value='00:45';els.session.oninput();assert.match(els.metrics.text(),/Sem meta obrigatória/);assert.equal(els.steps.all().filter(e=>e.className==='step').length,0);
+els.example.onclick();for (const bad of ['', '120', '02:60','2:05','00:14','10:01']){els.min.value=bad;els.session.oninput();assert.equal(els.metrics.children.length,0);assert.match(els.notice.text(),/hh:mm/);}
+els.min.value='02:15';els.session.oninput();assert.match(els.metrics.text(),/33,3 g\/h/);
+els.example.onclick();
+els.pre.value='350';els.session.oninput();
+assert.match(els.notice.text(),/acima do teto do simulador/);
+assert.match(els.steps.text(),/Sequência só de carboidrato/);
+assert.match(els.metrics.text(),/37,5 g\/h/);
+assert.match(els.metrics.text(),/Sem cafeína sugerida no intra/);
+for(const [id,value] of Object.entries({adult:'sim',weight:'75',evening:'nao',intensity:'moderado',sensitivity:'normal'}))els[id].value=value;
+els.session.oninput();
+assert.match(els.notice.text(),/acima do teto do simulador/);
+els.pre.value='201';els.session.oninput();assert.match(els.notice.text(),/acima do teto do simulador/);
+els.pre.value='200';els.session.oninput();assert.doesNotMatch(els.notice.text(),/acima do teto do simulador/);
+els.pre.value='401';els.session.oninput();assert.match(els.notice.text(),/acima do teto do simulador/);
+els.pre.value='-1';els.session.oninput();assert.match(els.notice.text(),/Revise a cafeína/);
+els.example.onclick();assert.equal(els.steps.children.length,3);
+assert.match(html,/id="min"[^>]*required/);
+assert.match(html,/href="https:\/\/app.zonanutri.com\/triade">Conhecer a Tríade do Longão/);console.log('OK: exemplo, estoque manual, cafeína bloqueada, sessão curta e CTA.');
+const products={
+ c30:['Integralmedica VO2 C30 Neutro',31,106,0],
+ c30caf:['Integralmedica VO2 C30 Chocolate',31,106,85],
+ action:['Essential Carbo Action Cacau CAF',27,250,80],
+ hydra:['Probiótica 25 PRO Hidra Melancia',25,295,0],
+ x40:['Xtratus Neutro 40 g',40,300,0],
+ x40caf:['Xtratus CAF 40 g',40,300,150],
+};
+els.session.reset=()=>{for(const k of ['km','min','weight','pre','fluid','advancedTarget','intensity','sweat','sensitivity','adult','evening','trained'])els[k].value=els[k].default;};
+els.product.reset=()=>{for(const k of ['name','qty','cho','caf','na','sources'])els[k].value=els[k].default;};
+const out=[];
+function set(data){for(const [k,v] of Object.entries(data))els[k].value=String(v);els.session.oninput();}
+function start(time,mod='moderado',adv='',options={}){
+ els.example.onclick();els.stock.children[0].children.find(e=>e.textContent==='Remover').onclick();
+ set({km:25,min:time,intensity:mod,trained:adv?'advanced':'nao',advancedTarget:adv,...options});
+}
+function add([name,cho,na,caf],qty,source='sim'){
+ set({name,cho,na,caf,qty,sources:source});
+ els.product.onsubmit({preventDefault(){},currentTarget:els.product});
+}
+function use(name,qty){
+ const row=els.stock.children.find(x=>x.text().includes(name));
+ const e=row.all().find(x=>x.dataset.count);e.value=String(qty);e.oninput();
+}
+const times=()=>els.steps.children.filter(e=>e.className==='step').map(x=>Number(x.children[0].textContent.split(' ')[0]));
+function check(label,f){f();out.push(label);}
+check('45 min, gel não obrigatório',()=>{start('00:45');add(products.c30,2);assert.equal(times().length,0);assert.match(els.metrics.text(),/Sem meta obrigatória/);});
+check('1h30, C30: 2 × 31 = 41,3 g/h; 141,3 mg sódio/h',()=>{start('01:30');add(products.c30,4);assert.match(els.metrics.text(),/41,3 g\/h/);assert.match(els.metrics.text(),/141,3 mg\/h/);assert.deepEqual(times(),[30,60]);});
+check('2h, 4 × Probiótica: 50 g/h, 590 mg de sódio/h',()=>{start('02:00');add(products.hydra,5);assert.match(els.metrics.text(),/50 g\/h/);assert.match(els.metrics.text(),/590 mg\/h/);assert.deepEqual(times(),[30,50,70,90]);});
+check('2h30 exatas: faixa avançada indisponível',()=>{start('02:30','moderado',120);add(products.x40,9);assert.match(els.notice.text(),/só se aplica acima de 02:30/);});
+check('3h leve: faixa avançada indisponível',()=>{start('03:00','leve',120);add(products.x40,9);assert.match(els.notice.text(),/moderado ou intenso/);});
+check('3h sem treino intestinal: faixa de 30–60 g/h',()=>{start('03:00');add(products.x40,9);assert.match(els.metrics.text(),/30–60 g\/h/);assert.equal(times().length,3);});
+check('3h a 120 g/h: 9 × Xtratus 40, pico móvel 120 g, 900 mg de sódio/h',()=>{start('03:00','moderado',120,{sweat:'alta'});add(products.x40,9);assert.match(els.metrics.text(),/120 g\/h.*Dentro da faixa/);assert.match(els.metrics.text(),/900 mg\/h/);assert.match(els.steps.text(),/60 min: 120 g/);assert.deepEqual(times(),[10,30,50,70,90,110,130,150,170]);});
+check('3h a 100 g/h: 7 × 40 tem média 93,3 mas não cabe sem pico; não libera',()=>{start('03:00','moderado',100);add(products.x40,9);assert.match(els.metrics.text(),/93,3 g\/h.*sequência precisa de ajuste/);assert.equal(times().length,0);});
+check('3h a 100 g/h: 9 × 31 tem média e pico de 93; sequência válida',()=>{start('03:00','moderado',100);add(products.c30,12);assert.match(els.metrics.text(),/93 g\/h.*Dentro da faixa/);assert.equal(times().length,9);});
+check('3h com 11 C30: 113,7 g/h na média, mas pico acima de 120; omite sequência',()=>{start('03:00','moderado',120);add(products.c30,12);use(products.c30[0],11);assert.match(els.metrics.text(),/113,7 g\/h.*sequência precisa de ajuste/);assert.match(els.notice.text(),/carboidrato demais em 60 minutos/);assert.equal(times().length,0);use(products.c30[0],12);assert.match(els.metrics.text(),/124 g\/h.*Acima da faixa/);});
+check('3h avançado: não libera mais de 60 g/h com fontes desconhecidas',()=>{start('03:00','moderado',120);add(products.x40,9,'nao');use(products.x40[0],7);assert.match(els.notice.text(),/confirme múltiplas fontes/);assert.equal(times().length,0);});
+check('3h: 100 mg pré + Xtratus 150 mg bloqueia; estoque não adiciona cafeína sozinho',()=>{start('03:00','moderado',100,{sensitivity:'normal',weight:75,pre:100,evening:'nao',adult:'sim'});add(products.x40,9);add(products.x40caf,1);assert.match(els.metrics.text(),/Cafeína no intra\s+0 mg/);use(products.x40caf[0],1);assert.match(els.notice.text(),/Reduza os géis com cafeína/);assert.equal(times().length,0);});
+check('2h: mistura duas marcas e agenda só um C30 cafeinado dentro da janela',()=>{start('02:00','moderado','',{sensitivity:'normal',weight:75,pre:0,evening:'nao',adult:'sim'});add(products.hydra,3);add(products.c30caf,2);add(products.action,1);use(products.hydra[0],2);use(products.c30caf[0],1);assert.match(els.metrics.text(),/40,5 g\/h/);assert.match(els.metrics.text(),/85 mg/);assert.match(els.steps.text(),/60 min\s+Integralmedica VO2 C30 Chocolate/);assert.equal(times().length,3);use(products.action[0],1);assert.equal(times().length,0);});
+check('Rótulo parcial: sódio não informado não vira zero; cafeína desconhecida barra os horários',()=>{start('02:00');add(['Gel sem valor de sódio',25,'',0],4);assert.match(els.metrics.text(),/Sódio nos géis\s+—/);assert.equal(times().length,4);add(['Gel sem valor de cafeína',25,100,''],1);use('Gel sem valor de cafeína',1);assert.match(els.notice.text(),/Confirme a cafeína/);assert.equal(times().length,0);});
+console.log('Matriz de testes do navegador simulado:',out.length,'casos\n'+out.join('\n'));
