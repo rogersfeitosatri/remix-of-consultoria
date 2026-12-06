@@ -4,7 +4,7 @@ class El{constructor(value=''){this.children=[];this.dataset={};this.value=value
 const els={}; for(const m of html.matchAll(/id="([\w-]+)"/g))els[m[1]]=new El();
 for(const [k,v] of Object.entries({intensity:'leve',sweat:'normal',sensitivity:'nenhuma',adult:'nao',evening:'sim',trained:'nao',qty:'1',sources:'nao'}))els[k].default=els[k].value=v;
 for(const form of ['session','product'])els[form].reset=()=>{for(const e of Object.values(els)) e.value=e.default};
-const doc={getElementById:id=>els[id],createElement:()=>new El(),querySelector:s=>els.stock.all().find(e=>e.dataset.count===s.match(/"([^"]+)"/)?.[1])};
+const doc={getElementById:id=>els[id]??els.stock.all().find(e=>e.id===id),createElement:()=>new El(),querySelector:s=>els.stock.all().find(e=>e.dataset.count===s.match(/"([^"]+)"/)?.[1])};
 vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1],{document:doc});
 els.example.onclick();assert.match(els.metrics.text(),/37,5 g\/h.*Dentro da faixa/);assert.match(els.metrics.text(),/150 mg\/h/);assert.equal(els.steps.children.length,3);console.log(els.steps.text());
 let field=doc.querySelector('[data-count="g1"]');field.value='1';field.oninput();assert.match(els.metrics.text(),/Abaixo da faixa/);
@@ -70,3 +70,24 @@ check('3h: 100 mg pré + Xtratus 150 mg bloqueia; estoque não adiciona cafeína
 check('2h: mistura duas marcas e agenda só um C30 cafeinado dentro da janela',()=>{start('02:00','moderado','',{sensitivity:'normal',weight:75,pre:0,evening:'nao',adult:'sim'});add(products.hydra,3);add(products.c30caf,2);add(products.action,1);use(products.hydra[0],2);use(products.c30caf[0],1);assert.match(els.metrics.text(),/40,5 g\/h/);assert.match(els.metrics.text(),/85 mg/);assert.match(els.steps.text(),/60 min\s+Integralmedica VO2 C30 Chocolate/);assert.equal(times().length,3);use(products.action[0],1);assert.equal(times().length,0);});
 check('Rótulo parcial: sódio não informado não vira zero; cafeína desconhecida barra os horários',()=>{start('02:00');add(['Gel sem valor de sódio',25,'',0],4);assert.match(els.metrics.text(),/Sódio nos géis\s+—/);assert.equal(times().length,4);add(['Gel sem valor de cafeína',25,100,''],1);use('Gel sem valor de cafeína',1);assert.match(els.notice.text(),/Confirme a cafeína/);assert.equal(times().length,0);});
 console.log('Matriz de testes do navegador simulado:',out.length,'casos\n'+out.join('\n'));
+function buscar(txt){els.catalogSearch.value=txt;els.catalogSearch.oninput();}
+function incluir(q){els.catalogQty.value=String(q);els.catalog.onsubmit({preventDefault(){}});}
+start('02:00');buscar('probiotica melancia');
+assert.equal(els.catalogChoice.children.length,2);
+assert.match(els.catalogLabel.text(),/25 g carbo · 295 mg sódio · 0 mg cafeína/);
+incluir(4);assert.match(els.catalogStatus.textContent,/Gel incluído/);assert.match(els.metrics.text(),/50 g\/h/);
+assert.deepEqual(times(),[30,50,70,90]);
+incluir(2);assert.match(els.catalogStatus.textContent,/Quantidade atualizada/);
+assert.equal(els.stock.children.length,1);assert.match(els.stock.text(),/2 disponíveis/);
+assert.match(els.metrics.text(),/25 g\/h.*Abaixo/);
+buscar('VO₂ chocolate');assert.match(els.catalogLabel.text(),/31 g carbo · 106 mg sódio · 85 mg cafeína/);
+buscar('caramelo salgado');assert.match(els.catalogLabel.text(),/32 g carbo · 106 mg sódio · 85 mg cafeína/);
+buscar('essential cacau sem cafeina');assert.match(els.catalogLabel.text(),/250 mg sódio · 0 mg cafeína/);
+buscar('essential cacau com cafeina');assert.match(els.catalogLabel.text(),/250 mg sódio · 80 mg cafeína/);
+buscar('inexistente');assert.match(els.catalogStatus.textContent,/Adicionar pelo rótulo/);
+assert.equal(els.catalogAdd.disabled,true);
+add(['Personalizado pelo rótulo',22,80,0],2);assert.match(els.stock.text(),/Personalizado pelo rótulo/);
+start('03:00','moderado',120);buscar('Xtratus neutro');incluir(9);
+assert.match(els.metrics.text(),/120 g\/h.*Dentro da faixa/);assert.equal(times().length,9);
+buscar('');assert.equal(els.catalogChoice.children.length,14);
+console.log('Catálogo: 13 opções; busca sem acento/VO₂, rótulo por sabor, estoque sem duplicar, inclusão manual e faixa avançada aprovados.');
