@@ -1,11 +1,11 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('public/intra.html','utf8');
-class El{constructor(value=''){this.children=[];this.dataset={};this.value=value;this.default=value;this.textContent=''} append(e){e.p=this;this.children.push(e)} replaceChildren(){this.children=[]} setAttribute(k,v){(this.attrs??={})[k]=v} removeAttribute(k){if(this.attrs)delete this.attrs[k]} focus(){} remove(){this.p.children=this.p.children.filter(e=>e!==this)} get valueAsNumber(){return this.value===''?NaN:Number(this.value)} set valueAsNumber(x){this.value=String(x)} all(){return [this,...this.children.flatMap(x=>x.all())]} text(){return this.textContent+' '+this.children.map(c=>c.text()).join(' ')}}
+class El{constructor(value=''){this.children=[];this.dataset={};this.value=value;this.default=value;this.textContent=''} append(e){if(e.p)e.p.children=e.p.children.filter(x=>x!==e);e.p=this;this.children.push(e)} get parentElement(){return this.p} replaceChildren(){this.children=[]} setAttribute(k,v){(this.attrs??={})[k]=v} removeAttribute(k){if(this.attrs)delete this.attrs[k]} focus(){} remove(){this.p.children=this.p.children.filter(e=>e!==this)} get valueAsNumber(){return this.value===''?NaN:Number(this.value)} set valueAsNumber(x){this.value=String(x)} all(){return [this,...this.children.flatMap(x=>x.all())]} text(){return this.textContent+' '+this.children.map(c=>c.text()).join(' ')}}
 const els={}; for(const m of html.matchAll(/id="([\w-]+)"/g))els[m[1]]=new El();
 for(const [k,v] of Object.entries({intensity:'leve',sweat:'normal',sensitivity:'nenhuma',adult:'nao',evening:'sim',trained:'nao',qty:'1',sources:'nao'}))els[k].default=els[k].value=v;
 els.product.reset=()=>{for(const k of ['name','qty','cho','caf','na','sources'])els[k].value=els[k].default;};
 const doc={getElementById:id=>els[id]??els.stock.all().find(e=>e.id===id),createElement:()=>new El(),querySelector:s=>els.stock.all().find(e=>e.dataset.count===s.match(/"([^"]+)"/)?.[1])};
-vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1],{document:doc,window:{scrollTo(){}}});
+vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1],{document:doc,window:{scrollTo(){}},Event});
 function clearPlan(){
  for(const root of [els.stock,els.extraStock])for(const row of [...root.children])row.children.find(e=>e.textContent==='Remover').onclick();
  Object.assign(els.capsChoice,{value:''});els.capsChoice.onchange();
@@ -86,14 +86,20 @@ check('3h: 100 mg pré + Xtratus 150 mg bloqueia; estoque não adiciona cafeína
 check('2h: mistura duas marcas e agenda só um C30 cafeinado dentro da janela',()=>{start('02:00','moderado','',{sensitivity:'normal',weight:75,pre:0,evening:'nao',adult:'sim'});add(products.hydra,3);add(products.c30caf,2);add(products.action,1);use(products.hydra[0],2);use(products.c30caf[0],1);assert.match(els.metrics.text(),/40,5 g\/h/);assert.match(els.metrics.text(),/85 mg/);assert.match(els.steps.text(),/60 min\s+Integralmedica VO2 C30 Chocolate/);assert.equal(times().length,3);use(products.action[0],1);assert.equal(times().length,0);});
 check('Rótulo parcial: sódio não informado não vira zero; cafeína desconhecida barra os horários',()=>{start('02:00');add(['Gel sem valor de sódio',25,'',0],4);assert.match(els.metrics.text(),/Sódio nos géis\s+—/);assert.equal(times().length,4);add(['Gel sem valor de cafeína',25,100,''],1);use('Gel sem valor de cafeína',1);assert.match(els.notice.text(),/Confirme a cafeína/);assert.equal(times().length,0);});
 console.log('Matriz de testes do navegador simulado:',out.length,'casos\n'+out.join('\n'));
-function buscar(txt){els.catalogSearch.value=txt;els.catalogSearch.oninput();}
-function incluir(q){els.catalogQty.value=String(q);els.catalog.onsubmit({preventDefault(){}});}
+function rowButtons(){return els.brandOptions.children.map(row=>row.children[0]);}
+function buscar(txt){els.catalogSearch.value=txt;els.catalogSearch.oninput();const choices=rowButtons();if(choices.length===1&&els.catalogActive.hidden)choices[0].onclick();}
+function incluir(q){
+ if(els.catalogActive.hidden&&rowButtons().length===1)rowButtons()[0].onclick();
+ let current=Number(els.catalogQty.textContent);
+ for(let i=current;i<q;i++)els.catalogAdd.onclick();
+ for(let i=current;i>q;i--)els.catalogMinus.onclick();
+}
 start('02:00');buscar('probiotica melancia');
 assert.equal(els.catalogChoice.children.length,2);
 assert.match(els.catalogLabel.text(),/25 g carbo · 295 mg sódio · 0 mg cafeína/);
-incluir(4);assert.match(els.catalogStatus.textContent,/Gel incluído/);assert.match(els.metrics.text(),/50 g\/h/);
+incluir(4);assert.equal(els.catalogQty.textContent,'4');assert.match(els.metrics.text(),/50 g\/h/);
 assert.deepEqual(times(),[30,50,70,90]);
-incluir(2);assert.match(els.catalogStatus.textContent,/Quantidade atualizada/);
+incluir(2);assert.equal(els.catalogQty.textContent,'2');
 assert.equal(els.stock.children.length,1);assert.match(els.stock.text(),/2 disponíveis/);
 assert.match(els.metrics.text(),/25 g\/h.*Abaixo/);
 buscar('VO₂ chocolate');assert.match(els.catalogLabel.text(),/31 g carbo · 106 mg sódio · 85 mg cafeína/);
@@ -111,7 +117,7 @@ function selecionarExtra(id,qty){els.extraChoice.value=id;els.extraChoice.onchan
 start('02:00');
 els.brands.children.find(e=>e.textContent==='Integralmédica').onclick();
 assert.equal(els.brandOptions.children.length,4);
-const choc=els.brandOptions.children.find(e=>e.textContent.includes('Chocolate'));choc.onclick();
+const choc=rowButtons().find(e=>e.text().includes('Chocolate'));choc.onclick();
 assert.match(els.catalogLabel.text(),/31 g carbo · 106 mg sódio · 85 mg cafeína/);
 els.brands.children.find(e=>e.textContent==='Probiótica').onclick();assert.equal(els.brandOptions.children.length,1);
 incluir(4);assert.match(els.metrics.text(),/50 g\/h/);
@@ -216,3 +222,36 @@ assert.match(els.notice.text(),/Totais incluem os complementos registrados/);
 assert.match(els.notice.text(),/percepção não revela a perda de sódio/);
 assert.doesNotMatch(els.notice.text(),/Total de sódio dos géis|conte o isotônico à parte/);
 console.log('Sódio: géis e bebida entram uma vez só no total, sem aviso contraditório.');
+
+// Z2 on mobile: open the controller next to the tapped gel, not below the whole list.
+start('02:00','leve');
+els.brands.children.find(e=>e.textContent==='Z2').onclick();
+assert.equal(els.catalogActive.hidden,true);
+const original=rowButtons().find(e=>e.text().includes('Original · 100 mg sódio'));
+const alt=rowButtons().find(e=>e.text().includes('Original · 300 mg sódio'));
+original.onclick();
+assert.equal(els.catalogActive.parentElement,original.parentElement);
+assert.equal(original.attrs['aria-expanded'],'true');
+assert.equal(els.catalogQty.textContent,'0');
+assert.equal(els.catalogMinus.disabled,true);
+els.catalogAdd.onclick();els.catalogAdd.onclick();
+assert.equal(els.catalogQty.textContent,'2');assert.match(original.text(),/×2/);
+assert.match(els.gelSummary.text(),/No plano · 2 géis.*40 g\/h/);
+alt.onclick();
+assert.equal(els.catalogActive.parentElement,alt.parentElement);
+assert.equal(original.attrs['aria-expanded'],'false');
+assert.equal(els.catalogQty.textContent,'0');
+original.onclick();els.catalogMinus.onclick();
+assert.match(els.gelSummary.text(),/No plano · 1 gel.*20 g\/h/);
+els.catalogMinus.onclick();assert.equal(els.stock.children.length,0);
+assert.match(els.gelSummary.text(),/No plano · 0 géis/);
+original.onclick();assert.equal(els.catalogActive.hidden,true);
+assert.match(html,/\.gel-name\{[^}]*font-size:\.73rem[^}]*min-height:44px/);
+console.log('Catálogo compacto: controles no gel tocado, remoção até zero e resumo atualizado.');
+
+// Identical flavors must still be recognizable before opening their labels.
+els.brands.children.find(e=>e.textContent==='Essential Nutrition').onclick();
+const cacau=rowButtons().filter(e=>e.text().includes('Cacau'));
+assert.equal(cacau.length,2);
+assert.equal(cacau.filter(e=>e.text().includes('sem cafeína')).length,1);
+assert.equal(cacau.filter(e=>e.text().includes('80 mg de cafeína')).length,1);
