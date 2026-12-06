@@ -1,11 +1,11 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('public/intra.html','utf8');
-class El{constructor(value=''){this.children=[];this.dataset={};this.value=value;this.default=value;this.textContent=''} append(e){e.p=this;this.children.push(e)} replaceChildren(){this.children=[]} setAttribute(){} remove(){this.p.children=this.p.children.filter(e=>e!==this)} get valueAsNumber(){return this.value===''?NaN:Number(this.value)} set valueAsNumber(x){this.value=String(x)} all(){return [this,...this.children.flatMap(x=>x.all())]} text(){return this.textContent+' '+this.children.map(c=>c.text()).join(' ')}}
+class El{constructor(value=''){this.children=[];this.dataset={};this.value=value;this.default=value;this.textContent=''} append(e){e.p=this;this.children.push(e)} replaceChildren(){this.children=[]} setAttribute(k,v){(this.attrs??={})[k]=v} removeAttribute(k){if(this.attrs)delete this.attrs[k]} focus(){} remove(){this.p.children=this.p.children.filter(e=>e!==this)} get valueAsNumber(){return this.value===''?NaN:Number(this.value)} set valueAsNumber(x){this.value=String(x)} all(){return [this,...this.children.flatMap(x=>x.all())]} text(){return this.textContent+' '+this.children.map(c=>c.text()).join(' ')}}
 const els={}; for(const m of html.matchAll(/id="([\w-]+)"/g))els[m[1]]=new El();
 for(const [k,v] of Object.entries({intensity:'leve',sweat:'normal',sensitivity:'nenhuma',adult:'nao',evening:'sim',trained:'nao',qty:'1',sources:'nao'}))els[k].default=els[k].value=v;
 for(const form of ['session','product'])els[form].reset=()=>{for(const e of Object.values(els)) e.value=e.default};
 const doc={getElementById:id=>els[id]??els.stock.all().find(e=>e.id===id),createElement:()=>new El(),querySelector:s=>els.stock.all().find(e=>e.dataset.count===s.match(/"([^"]+)"/)?.[1])};
-vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1],{document:doc});
+vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1],{document:doc,window:{scrollTo(){}}});
 els.example.onclick();assert.match(els.metrics.text(),/37,5 g\/h.*Dentro da faixa/);assert.match(els.metrics.text(),/150 mg\/h/);assert.equal(els.steps.children.length,3);console.log(els.steps.text());
 let field=doc.querySelector('[data-count="g1"]');field.value='1';field.oninput();assert.match(els.metrics.text(),/Abaixo da faixa/);
 Object.assign(els.name,{value:'Cafeinado'});Object.assign(els.cho,{value:'25'});Object.assign(els.caf,{value:'100'});Object.assign(els.na,{value:'60'});els.product.onsubmit({preventDefault(){},currentTarget:els.product});els.km.value='20';els.min.value='02:00';
@@ -119,3 +119,19 @@ start('03:00','moderado',120);
 add(products.x40,9);selecionarExtra('liquidz-jabuticaba-5g',500);
 use(products.x40[0],9);assert.match(els.metrics.text(),/120,2 g\/h.*Acima da faixa/);assert.equal(times().length,0);
 console.log('Categorias: marca abre sabores; Liquidz fracionado, cápsula de sal, soma de cafeína e carbo da bebida passaram.');
+function vis(i){for(let j=0;j<4;j++)assert.equal(els['page'+j].hidden,j!==i);}
+vis(0);assert.equal(els.planCta.hidden,true);
+set({km:'',min:''});els.wizardNext.onclick();vis(0);assert.match(els.wizardError.textContent,/distância/);
+set({km:20,min:'02:60'});els.wizardNext.onclick();vis(0);assert.match(els.wizardError.textContent,/hh:mm/);
+els.min.value='0200';els.min.oninput();assert.equal(els.min.value,'02:00');
+els.example.onclick();els.wizardNext.onclick();vis(1);
+assert.equal(els.tab1.attrs['aria-current'],'step');assert.equal(els.tab3.disabled,true);
+els.wizardNext.onclick();vis(2);selecionarExtra('liquidz-jabuticaba-5g',250);
+els.wizardBack.onclick();vis(1);assert.match(els.stock.text(),/Gel de exemplo/);
+els.tab2.onclick();vis(2);assert.match(els.extraStock.text(),/250 mL/);
+els.wizardNext.onclick();vis(3);assert.equal(els.planCta.hidden,false);assert.match(els.planSession.textContent,/20 km · 02:00/);
+assert.match(els.planExtras.text(),/LIQUIDZ Jabuticaba.*250 mL/);assert.equal(times().length,3);
+els.editTrain.onclick();vis(0);set({km:21,min:'02:15'});els.tab3.onclick();vis(3);
+assert.match(els.planSession.textContent,/21 km · 02:15/);assert.match(els.planExtras.text(),/250 mL/);
+els.editTrain.onclick();set({min:''});els.tab3.onclick();vis(0);assert.match(els.wizardError.textContent,/hh:mm/);
+console.log('Etapas: sem avançar com dados inválidos, máscara hh:mm, voltar preserva géis e extras, plano e CTA só ao final.');
