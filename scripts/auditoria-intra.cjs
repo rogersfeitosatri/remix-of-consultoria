@@ -248,3 +248,10 @@ assert.match(els.gelSummary.text(),/No plano · 0 géis/);
 original.onclick();assert.equal(els.catalogActive.hidden,true);
 assert.match(html,/\.gel-name\{[^}]*font-size:\.73rem[^}]*min-height:44px/);
 console.log('Catálogo compacto: controles no gel tocado, remoção até zero e resumo atualizado.');
+
+// Identical flavors must still be recognizable before opening their labels.
+els.brands.children.find(e=>e.textContent==='Essential Nutrition').onclick();
+const cacau=rowButtons().filter(e=>e.text().includes('Cacau'));
+assert.equal(cacau.length,2);
+assert.equal(cacau.filter(e=>e.text().includes('sem cafeína')).length,1);
+assert.equal(cacau.filter(e=>e.text().includes('80 mg de cafeína')).length,1);
