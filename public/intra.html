@@ -5,6 +5,13 @@
 .card{background:var(--soft);border:1px solid var(--line);padding:11px 14px;border-radius:13px;margin:12px 0}.card summary{min-height:32px;cursor:pointer;padding:4px 0;font-weight:750}.card[open] summary{margin-bottom:8px}.brand-list{display:flex;gap:6px;flex-wrap:wrap}.brand-options{max-height:240px;overflow:auto;padding:3px;align-content:flex-start}.brand-list button{font-size:.83rem;min-height:42px;padding:7px 10px}.brand-list button[aria-pressed="true"]{background:var(--lime);border-color:#5c691e}.grid.catalog-grid{grid-template-columns:minmax(0,1fr) 123px}.catalog-grid:has(#catalogSelectLabel[hidden]){grid-template-columns:1fr}.catalog-note{margin:7px 0 11px}.form-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.step,.stockrow,.extra-row{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:68px minmax(0,1fr) auto;align-items:center;gap:9px}.stockrow{grid-template-columns:minmax(0,1fr) 65px auto}.extra-row{grid-template-columns:minmax(0,1fr) auto}.stockrow button,.extra-row button{font-size:.81rem;padding:6px 8px}.result-head{display:flex;align-items:start;justify-content:space-between;gap:8px}.result-info{margin:10px 0 0;color:var(--muted);font-weight:650}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.metric{border-radius:13px;background:var(--soft);padding:12px;min-width:0}.metric:first-child{background:#eff8d7}.metric strong{display:block;font-size:clamp(19px,3vw,28px);letter-spacing:-.04em;line-height:1.1;margin:6px 0}.metric span{font-size:.83rem;font-weight:750}.metric small{color:#4a4e59}.notice:empty{display:none}.notice{color:#6c3c0d;font-size:.88rem}.notice:not(:empty){background:#fff6e8;padding:1px 10px;border-radius:10px;margin:10px 0}
 .actions{position:sticky;bottom:0;z-index:2;display:flex;justify-content:space-between;gap:10px;margin:12px -3px 0;padding:9px 3px max(9px,env(safe-area-inset-bottom));background:#f3f4f6;border-top:1px solid var(--line)}.actions .next{flex:1}.actions .back{min-width:84px}.end{background:var(--night);color:white;margin-top:12px}.end .eyebrow{color:var(--lime)}.end p{color:#e0e1e8}.end .cta{margin-top:8px}a{color:#2b4d30;text-underline-offset:2px}.form-error{color:#a52720;font-size:.87rem;font-weight:650}
 @media(max-width:520px){main{padding-inline:10px}.brand{gap:6px}.panel,.end{padding:16px}.tab{gap:3px;font-size:.76rem}.tab b{width:16px;height:16px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.metric:first-child{grid-column:1/-1}.metric small{font-size:.8rem}.metric{padding:10px}.grid.catalog-grid{grid-template-columns:minmax(0,1fr) 92px}.step{grid-template-columns:54px minmax(0,1fr) auto;gap:5px}.step small{font-size:.76rem}.stockrow{gap:5px}.stockrow button{padding-inline:5px}}
+/* Compact training fields: equal control baselines, including wrapped labels. */
+#session .session-grid{column-gap:10px;row-gap:10px;margin:12px 0 6px}
+.session-grid>label{display:grid;grid-template-rows:subgrid;grid-row:span 2;gap:4px;font-size:.8125rem;line-height:1.25;font-weight:650;color:#343845}
+.session-grid input,.session-grid select{margin:0;height:44px;min-height:44px;min-width:0;padding:7px 9px;font-weight:550}
+.session-grid select{font-size:.875rem}
+.session-grid #duration-help{font-size:.75rem;margin-top:0}
+#session .form-error:empty{display:none}
 </style>
 <main><header><div class="brand"><span class="eyebrow">ROGERS FEITOSA</span><span class="eyebrow">INTRA</span></div><h1>Seu plano pro longão.</h1><p>Escolha o que levar e veja quando usar.</p></header>
 <nav aria-label="Etapas do plano">
@@ -14,12 +21,12 @@
 <button class="tab" type="button" id="tab3" aria-controls="page3" disabled><b aria-hidden="true">4</b> Plano</button>
 </nav>
 <section class="panel" id="page0" aria-labelledby="title0"><span class="sectiontag">Etapa 1 de 4</span><h2 id="title0" tabindex="-1">Como vai ser o treino?</h2><p class="stagecopy">Informe a distância e o tempo que espera correr.</p>
-<form id="session"><div class="grid">
-<label>Distância (km)<input type="number" id="km" min="1" max="100" step="0.1" placeholder="20" required></label>
-<label>Duração estimada (obrigatória)<input type="text" id="min" inputmode="numeric" maxlength="5" pattern="[0-9]{2}:[0-5][0-9]" placeholder="hh:mm" required aria-describedby="duration-help"><small id="duration-help">hh:mm · ex.: 02:15</small></label>
-<label>Intensidade<select id="intensity"><option value="leve">Leve</option><option value="moderado">Moderada</option><option value="intenso">Intensa</option></select></label>
-<label>Quanto você já tolerou correndo?<select id="trained"><option value="nao">Até 60 g/h / não sei</option><option value="sim">Mais de 60 g/h, abaixo de 90</option><option value="advanced">Já testei 90 g/h ou mais</option></select></label><label id="advancedWrap" hidden>Maior quantidade já tolerada (g/h)<input id="advancedTarget" type="number" min="90" max="120" step="1" placeholder="90"></label>
-</div><p id="wizardError" class="form-error" role="alert"></p></form>
+<form id="session"><div class="grid session-grid">
+<label><span>Distância (km)</span><input type="number" id="km" min="1" max="100" step="0.1" placeholder="20" required></label>
+<label><span>Duração estimada <span aria-hidden="true">*</span></span><input type="text" id="min" inputmode="numeric" maxlength="5" pattern="[0-9]{2}:[0-5][0-9]" placeholder="hh:mm" required aria-describedby="duration-help"></label>
+<label><span>Intensidade</span><select id="intensity"><option value="leve">Leve</option><option value="moderado">Moderada</option><option value="intenso">Intensa</option></select></label>
+<label><span>Carbo testado (g/h)</span><select id="trained"><option value="nao">Até 60 / não sei</option><option value="sim">Entre 60 e 90</option><option value="advanced">90 ou mais</option></select></label><label class="full" id="advancedWrap" hidden><span>Maior quantidade já tolerada (g/h)</span><input id="advancedTarget" type="number" min="90" max="120" step="1" placeholder="90"></label>
+<small id="duration-help" class="full">* Duração obrigatória em hh:mm. Ex.: 02:15.</small></div><p id="wizardError" class="form-error" role="alert"></p></form>
 <button type="button" class="text" id="example">Preencher exemplo de 20 km</button>
 </section>
 <section class="panel" id="page1" aria-labelledby="title1" hidden><span class="sectiontag">Etapa 2 de 4</span><h2 id="title1" tabindex="-1">Quais géis você tem?</h2>
