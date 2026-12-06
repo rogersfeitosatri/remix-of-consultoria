@@ -155,3 +155,18 @@ buscar('gu vanilla');assert.match(els.catalogLabel.text(),/23 g carbo · 55 mg s
 buscar('gu triberry');assert.match(els.catalogLabel.text(),/23 g carbo · 55 mg sódio · 20 mg cafeína/);
 els.brands.children.find(e=>e.textContent==='Todas').onclick();
 assert.equal(els.catalogChoice.children.length,100);
+// The compact Géis panel reflects what the planner will use, not the whole inventory.
+els.example.onclick();els.wizardNext.onclick();
+assert.equal(els.gelSummary.hidden,false);
+assert.match(els.gelSummary.text(),/No plano · 3 géis.*37,5 g\/h.*Na faixa.*150 mg\/h.*Sem meta definida.*0 mg.*Sem dose sugerida/);
+let rail=els.gelSummary.children[1].children;
+assert.equal(rail[0].children[2].value,37.5);
+assert.equal(rail[0].children[2].max,45);
+let summaryQty=els.stock.all().find(e=>e.dataset.count);
+summaryQty.value='1';summaryQty.oninput();
+assert.match(els.gelSummary.text(),/No plano · 1 gel.*12,5 g\/h.*Abaixo/);
+summaryQty.value='0';summaryQty.oninput();
+assert.match(els.gelSummary.text(),/No plano · 0 géis.*0 g\/h/);
+els.example.onclick();els.pre.value='350';els.pre.oninput();
+assert.match(els.gelSummary.text(),/Pré acima do limite/);
+console.log('Aba Géis: medidor acompanha a quantidade usada; sódio sem alvo e teto de cafeína preservados.');
