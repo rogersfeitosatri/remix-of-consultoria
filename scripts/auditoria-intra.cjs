@@ -255,3 +255,27 @@ const cacau=rowButtons().filter(e=>e.text().includes('Cacau'));
 assert.equal(cacau.length,2);
 assert.equal(cacau.filter(e=>e.text().includes('sem cafeína')).length,1);
 assert.equal(cacau.filter(e=>e.text().includes('80 mg de cafeína')).length,1);
+
+// Catalog +/- is an explicit choice: never silently exclude the second gel from totals.
+start('01:30','leve','',{km:15});
+els.brands.children.find(e=>e.textContent==='Z2').onclick();
+const z2first=rowButtons().find(e=>e.text().includes('Original · 100 mg sódio'));
+const z2second=rowButtons().find(e=>e.text().includes('Original · 300 mg sódio'));
+z2first.onclick();els.catalogAdd.onclick();
+assert.match(els.gelSummary.text(),/No plano · 1 gel.*26,7 g\/h.*66,7 mg\/h/);
+els.catalogAdd.onclick();
+assert.match(els.gelSummary.text(),/No plano · 2 géis.*53,3 g\/h.*Acima.*133,3 mg\/h/);
+assert.equal(times().length,0);
+els.catalogMinus.onclick();
+z2second.onclick();els.catalogAdd.onclick();
+assert.match(els.gelSummary.text(),/No plano · 2 géis.*53,3 g\/h.*266,7 mg\/h/);
+els.catalogMinus.onclick();
+assert.match(els.gelSummary.text(),/No plano · 1 gel.*26,7 g\/h.*66,7 mg\/h/);
+console.log('Segundo gel igual ou de outro tipo soma imediatamente, inclusive acima da meta.');
+els.brands.children.find(e=>e.textContent==='Todas').onclick();
+buscar('pace it cappuccino');els.catalogAdd.onclick();
+assert.match(els.gelSummary.text(),/No plano · 2 géis.*46,7 g\/h.*266,7 mg\/h.*150 mg.*Acima do limite/);
+assert.equal(times().length,0);
+assert.match(els.notice.text(),/Reduza os géis com cafeína/);
+els.suggest.onclick();
+assert.doesNotMatch(els.gelSummary.text(),/150 mg.*Acima do limite/);
