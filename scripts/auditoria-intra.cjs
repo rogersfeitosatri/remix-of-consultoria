@@ -205,3 +205,14 @@ assert.match(els.gelSummary.text(),/Opcional · até /);
 assert.match(els.gelSummary.text(),/Sem meta definida/);
 assert.match(els.notice.text(),/percepção não revela a perda de sódio/);
 console.log('Treino: suor e sensibilidade na etapa 1; limite de cafeína calculado antes de escolher géis.');
+
+start('02:00','leve','',{km:20,sweat:'alta'});
+add(['Gel para regressão de sódio',25,100,0],3);
+assert.match(els.metrics.text(),/Sódio nos géis\s+150 mg\/h/);
+selecionarExtra('liquidz-jabuticaba-5g',250);
+assert.match(els.metrics.text(),/Sódio no intra\s+236,8 mg\/h/);
+assert.match(els.gelSummary.text(),/Sódio\s+236,8 mg\/h/);
+assert.match(els.notice.text(),/Totais incluem os complementos registrados/);
+assert.match(els.notice.text(),/percepção não revela a perda de sódio/);
+assert.doesNotMatch(els.notice.text(),/Total de sódio dos géis|conte o isotônico à parte/);
+console.log('Sódio: géis e bebida entram uma vez só no total, sem aviso contraditório.');
