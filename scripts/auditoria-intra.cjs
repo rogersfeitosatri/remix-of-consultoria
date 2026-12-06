@@ -279,3 +279,15 @@ assert.equal(times().length,0);
 assert.match(els.notice.text(),/Reduza os géis com cafeína/);
 els.suggest.onclick();
 assert.doesNotMatch(els.gelSummary.text(),/150 mg.*Acima do limite/);
+
+start('01:30','leve');
+els.brands.children.find(e=>e.textContent==='Z2').onclick();
+const z2Used=rowButtons().find(e=>e.text().includes('Original · 100 mg sódio'));
+z2Used.onclick();incluir(3);use('100 mg sódio',1);
+els.catalogMinus.onclick();
+assert.equal(els.catalogQty.textContent,'2');
+assert.match(els.gelSummary.text(),/No plano · 1 gel.*26,7 g\/h/);
+els.catalogAdd.onclick();
+assert.equal(els.catalogQty.textContent,'3');
+assert.match(els.gelSummary.text(),/No plano · 2 géis.*53,3 g\/h/);
+console.log('Usar: reduzir estoque não aumenta o total, e adicionar soma só uma unidade.');
