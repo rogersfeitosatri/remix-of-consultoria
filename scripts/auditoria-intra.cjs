@@ -193,3 +193,15 @@ assert.equal(els.stock.children.length,1);
 assert.equal(els.pre.value,'350');
 assert.match(els.gelSummary.text(),/Pré acima do limite/);
 console.log('Exemplo preenche só os dados do treino e preserva a seleção do atleta.');
+
+const treinoMarkup=html.slice(html.indexOf('id="page0"'),html.indexOf('id="page1"'));
+for(const id of ['sweat','sensitivity','pre','weight','evening','adult'])assert.match(treinoMarkup,new RegExp('id="'+id+'"'));
+clearPlan();
+set({km:20,min:'02:00',sweat:'alta',sensitivity:'normal',weight:75,pre:0,adult:'sim',evening:'nao'});
+els.sensitivity.onchange();
+assert.equal(els.trainCaffeine.open,true);
+els.tab0.onclick();els.wizardNext.onclick();vis(1);
+assert.match(els.gelSummary.text(),/Opcional · até /);
+assert.match(els.gelSummary.text(),/Sem meta definida/);
+assert.match(els.notice.text(),/percepção não revela a perda de sódio/);
+console.log('Treino: suor e sensibilidade na etapa 1; limite de cafeína calculado antes de escolher géis.');
