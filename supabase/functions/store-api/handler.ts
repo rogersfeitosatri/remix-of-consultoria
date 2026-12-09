@@ -1,3 +1,4 @@
+import { createPaidOrderRecovery } from '../_shared/storeRecovery.ts';
 import { couponQuote } from '../_shared/storeCoupons.ts';
 import { realStoreDeps, requireUuid, StoreError, storeCors, storeFailure, storeIsAdmin, storeJson, storeUser, type StoreDeps } from '../_shared/storeHttp.ts';
 import { checkoutForm, paymentLinkForOrder, reconcileStripeSession, requireStripe, stripeMode, stripeRequest } from '../_shared/storeStripe.ts';
@@ -8,6 +9,9 @@ export async function handleStoreApi(req: Request, deps: StoreDeps = realStoreDe
   try {
     const db = deps.db(); const user = await storeUser(req, db);
     const body = await req.json().catch(() => { throw new StoreError(400, 'Solicitação inválida.'); });
+    if (body?.action === 'admin-recovery-link') {
+      return storeJson(req, await createPaidOrderRecovery(db, user.id, body.order_id));
+    }
     if (body.action === 'integration-status') {
       if (!await storeIsAdmin(db, user.id)) throw new StoreError(403, 'Acesso restrito ao administrador.');
       const secret_key = !!deps.env('STRIPE_SECRET_KEY'); const webhook_secret = !!deps.env('STRIPE_WEBHOOK_SECRET');

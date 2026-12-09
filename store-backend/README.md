@@ -164,3 +164,9 @@ preservar os pedidos e acessos criados no novo banco.
 O banco Supabase real e seus advisors já foram verificados. Envio de e-mails,
 integração Stripe e o fluxo de compra completo continuam pendentes de configuração
 e validação com o proprietário.
+
+## Recuperação de acesso pela administração
+
+Em Loja → Administração → Pedidos, o administrador pode gerar um link de uso único a partir de uma compra paga em produção. Confirme a identidade da titular e encaminhe o link só no canal privado já verificado dela. Não encaminhe em grupos, não cole em chamados e não peça a nova senha. Gerar o link não altera a senha, não troca o titular nem reenvia e-mail. Um link novo invalida o anterior.
+
+Aplicar primeiro a migração 20261209171500 somente no projeto Loja RF, publicar store-api ali e conferir anon/comprador/administrador e pedidos pendentes, reembolsados, de teste, e conta divergente. Usar conta de ensaio dedicada com compra fictícia, nunca link da cliente como teste. Só então publicar o frontend. O hash fica em fragmento e só é consumido por clique na tela; a tabela registra o pedido e quem iniciou, nunca o link. O fluxo normal por e-mail não foi removido.
