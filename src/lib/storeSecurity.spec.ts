@@ -138,3 +138,67 @@ describe('private PDF delivery',()=>{
     expect(marked.getPageCount()).toBe(1);expect(marked.getPages()[0].getHeight()).toBe(320);
   });
 });
+
+describe('recuperação administrativa de pedido pago', () => {
+  const target = '87654321-8765-4876-8765-876543210fed';
+  const hash = 'a'.repeat(56);
+  function fixture({ admin = true, status = 'paid', isLive = true, confirmed = true, ownerEmail = 'buyer@example.test', targetAdmin = false, limited = false, returnedId = target } = {}) {
+    const order = { id: ORDER, user_id: target, buyer_email: 'buyer@example.test', status, is_live: isLive };
+    const token = vi.fn(async () => ({ data: { user: { id: returnedId }, properties: { hashed_token: hash } }, error: null }));
+    const audit = builder({ data: null, error: limited ? { code: '23505' } : null });
+    const account = { id: target, email: ownerEmail, email_confirmed_at: confirmed ? now.toISOString() : null };
+    const getUserById = vi.fn(async () => ({ data: { user: account }, error: null }));
+    const db = { auth: { ...authDb().auth, admin: { generateLink: token, getUserById } }, from: vi.fn((name: string) => {
+      if (name === 'store_admins') {
+        const q = builder({ data: [], error: null });
+        q.eq.mockImplementation((_key: string, id: string) => builder({ data: (id === USER ? admin : targetAdmin) ? [{ user_id: id }] : [], error: null }));
+        return q;
+      }
+      if (name === 'store_orders') return builder({ data: order, error: null });
+      if (name === 'store_admin_recoveries') return audit;
+      throw new Error(name);
+    }) };
+    return { db, token, audit, getUserById };
+  }
+
+  const recovery = (db: any, fields: Record<string, unknown> = {}, auth = true) =>
+    handleStoreApi(request({ action: 'admin-recovery-link', order_id: ORDER, ...fields }, auth), depsFor(db));
+  it('nega visitantes, compradores e pedido pendente, estornado ou de teste', async () => {
+    expect((await recovery(fixture().db, {}, false)).status).toBe(401);
+    for (const [flags, status] of [
+      [{ admin: false }, 403], [{ status: 'pending' }, 404], [{ status: 'refunded' }, 404], [{ isLive: false }, 404],
+    ] as const) {
+      const { db, token, getUserById } = fixture(flags);
+      expect((await recovery(db)).status).toBe(status);
+      expect(getUserById).not.toHaveBeenCalled();
+      expect(token).not.toHaveBeenCalled();
+    }
+  });
+  it('bloqueia conta divergente, não confirmada, administrativa ou pedido com geração recente', async () => {
+    for (const [flags, status] of [
+      [{ ownerEmail: 'different@example.test' }, 409], [{ confirmed: false }, 409], [{ targetAdmin: true }, 409], [{ limited: true }, 429],
+    ] as const) {
+      const { db, token } = fixture(flags);
+      expect((await recovery(db)).status).toBe(status);
+      expect(token).not.toHaveBeenCalled();
+    }
+  });
+  it('deriva o e-mail da compra e registra só os IDs: o token fica no fragmento', async () => {
+    const { db, token, audit } = fixture();
+    const response = await recovery(db, { email: 'untrusted@example.test' });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(audit.insert).toHaveBeenCalledWith({ admin_id: USER, buyer_id: target, order_id: ORDER });
+    expect(token).toHaveBeenCalledOnce();
+    expect(token).toHaveBeenCalledWith({ type: 'recovery', email: 'buyer@example.test', options: { redirectTo: 'https://www.rogersfeitosa.com.br/loja/entrar?reset=1' } });
+    expect(await response.json()).toEqual({
+      buyer_email: 'buyer@example.test', url: 'https://www.rogersfeitosa.com.br/loja/entrar?reset=1#recuperar=' + hash,
+    });
+  });
+  it('não devolve token se a conta retornada mudar', async () => {
+    const { db } = fixture({ returnedId: USER });
+    const response = await recovery(db);
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain(hash);
+  });
+});
